@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.IO;
 using System.Text.Json;
+using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -12,7 +13,9 @@ public partial class MainWindow : Window
 {
     private static readonly CultureInfo FrenchCulture = CultureInfo.GetCultureInfo("fr-FR");
     private readonly DispatcherTimer _timer;
+    private readonly DispatcherTimer _windowSaveTimer;
     private readonly HighScoreStore _highScoreStore = new();
+    private readonly WindowSettingsStore _windowSettingsStore = new();
     private List<HighScoreEntry> _highScores = [];
     private RoundState? _round;
 
@@ -22,6 +25,32 @@ public partial class MainWindow : Window
 
         _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         _timer.Tick += Timer_Tick;
+
+        _windowSaveTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
+        _windowSaveTimer.Tick += WindowSaveTimer_Tick;
+
+        try
+        {
+            var settings = _windowSettingsStore.Load();
+            if (settings is not null)
+            {
+                RestoreWindowSettings(settings);
+            }
+        }
+        catch (Exception exception) when (
+            exception is IOException or UnauthorizedAccessException or JsonException)
+        {
+            MessageBox.Show(
+                $"La taille et la position de la fenêtre n’ont pas pu être restaurées : {exception.Message}",
+                "Paramètres de fenêtre indisponibles",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+        }
+
+        LocationChanged += WindowPlacementChanged;
+        SizeChanged += WindowPlacementChanged;
+        StateChanged += WindowPlacementChanged;
+        Closing += MainWindow_Closing;
 
         try
         {
@@ -41,6 +70,88 @@ public partial class MainWindow : Window
         SetInputEnabled(false);
         UndoButton.IsEnabled = false;
         ValidateButton.IsEnabled = false;
+    }
+
+    private void RestoreWindowSettings(WindowSettings settings)
+    {
+        var virtualLeft = SystemParameters.VirtualScreenLeft;
+        var virtualTop = SystemParameters.VirtualScreenTop;
+        var virtualWidth = SystemParameters.VirtualScreenWidth;
+        var virtualHeight = SystemParameters.VirtualScreenHeight;
+        if (virtualWidth <= 0 || virtualHeight <= 0)
+        {
+            return;
+        }
+
+        var width = Math.Clamp(settings.Width, MinWidth, Math.Max(MinWidth, virtualWidth));
+        var height = Math.Clamp(settings.Height, MinHeight, Math.Max(MinHeight, virtualHeight));
+        var visibleWidth = Math.Min(100, width);
+        var visibleHeight = Math.Min(100, height);
+        var left = Math.Clamp(
+            settings.Left,
+            virtualLeft - width + visibleWidth,
+            virtualLeft + virtualWidth - visibleWidth);
+        var top = Math.Clamp(
+            settings.Top,
+            virtualTop - height + visibleHeight,
+            virtualTop + virtualHeight - visibleHeight);
+
+        WindowStartupLocation = WindowStartupLocation.Manual;
+        Left = left;
+        Top = top;
+        Width = width;
+        Height = height;
+        WindowState = settings.State;
+    }
+
+    private void WindowPlacementChanged(object? sender, EventArgs e)
+    {
+        if (IsLoaded)
+        {
+            _windowSaveTimer.Stop();
+            _windowSaveTimer.Start();
+        }
+    }
+
+    private void WindowSaveTimer_Tick(object? sender, EventArgs e)
+    {
+        _windowSaveTimer.Stop();
+        SaveWindowSettings();
+    }
+
+    private void MainWindow_Closing(object? sender, CancelEventArgs e)
+    {
+        _windowSaveTimer.Stop();
+        SaveWindowSettings();
+    }
+
+    private void SaveWindowSettings()
+    {
+        var bounds = WindowState == WindowState.Normal
+            ? new Rect(Left, Top, Width, Height)
+            : RestoreBounds;
+        if (bounds.IsEmpty)
+        {
+            bounds = new Rect(Left, Top, Width, Height);
+        }
+
+        var state = WindowState == WindowState.Maximized
+            ? WindowState.Maximized
+            : WindowState.Normal;
+        try
+        {
+            _windowSettingsStore.Save(
+                new WindowSettings(bounds.Left, bounds.Top, bounds.Width, bounds.Height, state));
+        }
+        catch (Exception exception) when (
+            exception is IOException or UnauthorizedAccessException or JsonException)
+        {
+            MessageBox.Show(
+                $"La taille et la position de la fenêtre n’ont pas pu être enregistrées : {exception.Message}",
+                "Enregistrement des paramètres impossible",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+        }
     }
 
     private async void NewRoundButton_Click(object sender, RoutedEventArgs e)
