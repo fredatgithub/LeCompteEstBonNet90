@@ -47,6 +47,10 @@ public partial class MainWindow : Window
                 MessageBoxImage.Warning);
         }
 
+        TimerEnabledCheckBox.Checked += TimerEnabledCheckBox_Changed;
+        TimerEnabledCheckBox.Unchecked += TimerEnabledCheckBox_Changed;
+        RefreshClockDisplay();
+
         LocationChanged += WindowPlacementChanged;
         SizeChanged += WindowPlacementChanged;
         StateChanged += WindowPlacementChanged;
@@ -75,6 +79,7 @@ public partial class MainWindow : Window
     private void RestoreWindowSettings(WindowSettings settings)
     {
         PlayerNameTextBox.Text = settings.PlayerName ?? "Joueur";
+        TimerEnabledCheckBox.IsChecked = settings.TimerEnabled ?? true;
 
         var virtualLeft = SystemParameters.VirtualScreenLeft;
         var virtualTop = SystemParameters.VirtualScreenTop;
@@ -145,18 +150,42 @@ public partial class MainWindow : Window
             _windowSettingsStore.Save(
                 new WindowSettings(bounds.Left, bounds.Top, bounds.Width, bounds.Height, state)
                 {
-                    PlayerName = PlayerNameTextBox.Text.Trim()
+                    PlayerName = PlayerNameTextBox.Text.Trim(),
+                    TimerEnabled = TimerEnabledCheckBox.IsChecked == true
                 });
         }
         catch (Exception exception) when (
             exception is IOException or UnauthorizedAccessException or JsonException)
         {
             MessageBox.Show(
-                $"La taille et la position de la fenêtre n’ont pas pu être enregistrées : {exception.Message}",
-                "Enregistrement des paramètres impossible",
+                $"Les préférences de l’application n’ont pas pu être enregistrées : {exception.Message}",
+                "Enregistrement des préférences impossible",
                 MessageBoxButton.OK,
                 MessageBoxImage.Warning);
         }
+    }
+
+    private void TimerEnabledCheckBox_Changed(object sender, RoutedEventArgs e)
+    {
+        RefreshClockDisplay();
+        if (IsLoaded)
+        {
+            _windowSaveTimer.Stop();
+            _windowSaveTimer.Start();
+        }
+    }
+
+    private void RefreshClockDisplay()
+    {
+        var timerEnabled = _round is { IsActive: true } activeRound
+            ? activeRound.TimerEnabled
+            : TimerEnabledCheckBox.IsChecked == true;
+        TimerHeadingTextBlock.Text = timerEnabled ? "TEMPS RESTANT" : "MODE ENTRAÎNEMENT";
+        TimerTextBlock.Text = !timerEnabled
+            ? "∞"
+            : _round is { } round
+                ? TimeSpan.FromSeconds(Math.Max(0, round.SecondsRemaining)).ToString(@"mm\:ss")
+                : "01:00";
     }
 
     private async void NewRoundButton_Click(object sender, RoutedEventArgs e)
@@ -177,9 +206,11 @@ public partial class MainWindow : Window
 
         var (target, tiles) = GameEngine.CreateRound();
         var round = new RoundState(target, tiles);
+        round.TimerEnabled = TimerEnabledCheckBox.IsChecked == true;
         _round = round;
+        TimerEnabledCheckBox.IsEnabled = false;
         TargetTextBlock.Text = target.ToString(FrenchCulture);
-        TimerTextBlock.Text = "01:00";
+        RefreshClockDisplay();
         RoundStatusTextBlock.Text = "L’ordinateur prépare sa solution…";
         SelectionTextBlock.Text = "Sélectionnez deux nombres.";
         HistoryTextBlock.Text = "Les opérations apparaîtront ici.";
@@ -192,9 +223,14 @@ public partial class MainWindow : Window
             () => GameEngine.FindBestSolution(round.Target, round.Tiles));
 
         round.IsActive = true;
-        RoundStatusTextBlock.Text = "Vous avez 60 secondes. À vous de trouver le bon compte !";
+        RoundStatusTextBlock.Text = round.TimerEnabled
+            ? "Vous avez 60 secondes. À vous de trouver le bon compte !"
+            : "Mode entraînement : prenez le temps de trouver le bon compte !";
         SetInputEnabled(true);
-        _timer.Start();
+        if (round.TimerEnabled)
+        {
+            _timer.Start();
+        }
     }
 
     private void NumberTile_Click(object sender, RoutedEventArgs e)
@@ -323,13 +359,13 @@ public partial class MainWindow : Window
 
     private void Timer_Tick(object? sender, EventArgs e)
     {
-        if (_round is not { IsActive: true } round)
+        if (_round is not { IsActive: true, TimerEnabled: true } round)
         {
             return;
         }
 
         round.SecondsRemaining--;
-        TimerTextBlock.Text = TimeSpan.FromSeconds(round.SecondsRemaining).ToString(@"mm\:ss");
+        RefreshClockDisplay();
         if (round.SecondsRemaining <= 0)
         {
             FinishRound(timedOut: true);
@@ -348,12 +384,15 @@ public partial class MainWindow : Window
         SetInputEnabled(false);
         UndoButton.IsEnabled = false;
         ValidateButton.IsEnabled = false;
+        TimerEnabledCheckBox.IsEnabled = true;
         NewRoundButton.IsEnabled = true;
         NewRoundButton.Content = "Rejouer";
         if (timedOut)
         {
-            TimerTextBlock.Text = "00:00";
+            round.SecondsRemaining = 0;
         }
+
+        RefreshClockDisplay();
 
         var playerAnswer = round.Tiles
             .OrderBy(tile => Math.Abs(tile.Value - round.Target))
@@ -562,6 +601,7 @@ public partial class MainWindow : Window
         public int NextTileId { get; set; } = tiles.Max(tile => tile.Id) + 1;
         public int SecondsRemaining { get; set; } = 60;
         public bool IsActive { get; set; }
+        public bool TimerEnabled { get; set; } = true;
         public ComputerSolution? ComputerSolution { get; set; }
     }
 

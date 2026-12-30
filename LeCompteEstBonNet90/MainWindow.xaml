@@ -119,9 +119,12 @@
                                         Background="#FFF4E4" CornerRadius="12" Padding="14,10">
                                     <StackPanel>
                                         <TextBlock Text="TEMPS RESTANT" Foreground="#9B6B25"
-                                                   FontSize="10" FontWeight="Bold"/>
+                                                   x:Name="TimerHeadingTextBlock" FontSize="10" FontWeight="Bold"/>
                                         <TextBlock x:Name="TimerTextBlock" Text="01:00" Foreground="#9B6B25"
                                                    FontSize="25" FontWeight="Bold" HorizontalAlignment="Center"/>
+                                        <CheckBox x:Name="TimerEnabledCheckBox" Content="Activer le chrono"
+                                                  IsChecked="True" Foreground="#9B6B25" FontSize="11"
+                                                  HorizontalAlignment="Center" Margin="0,5,0,0"/>
                                     </StackPanel>
                                 </Border>
                             </Grid>
@@ -173,7 +176,7 @@
                     </Border>
 
                     <Border Background="#EAF4F2" CornerRadius="14" Padding="16" Margin="0,16,0,0">
-                        <TextBlock Text="Règles : sélectionnez deux nombres puis choisissez +, −, × ou ÷. Chaque nombre ne peut être utilisé qu’une fois ; les soustractions doivent rester positives et les divisions tomber juste. Battez l’ordinateur pour gagner 10 points, faites jeu égal pour en gagner 5."
+                        <TextBlock Text="Règles : sélectionnez deux nombres puis choisissez +, −, × ou ÷. Chaque nombre ne peut être utilisé qu’une fois ; les soustractions doivent rester positives et les divisions tomber juste. Activez le chrono pour une manche de 60 secondes, ou désactivez-le pour vous entraîner. Battez l’ordinateur pour gagner 10 points, faites jeu égal pour en gagner 5."
                                    Foreground="#365F59" FontSize="12" TextWrapping="Wrap" LineHeight="19"/>
                     </Border>
                 </StackPanel>

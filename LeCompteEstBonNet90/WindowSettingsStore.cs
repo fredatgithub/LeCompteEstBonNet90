@@ -7,6 +7,7 @@ namespace LeCompteEstBonNet90;
 internal sealed record WindowSettings(double Left, double Top, double Width, double Height, WindowState State)
 {
     public string? PlayerName { get; init; }
+    public bool? TimerEnabled { get; init; }
 }
 
 internal sealed class WindowSettingsStore
