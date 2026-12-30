@@ -41,7 +41,7 @@ public partial class MainWindow : Window
             exception is IOException or UnauthorizedAccessException or JsonException)
         {
             MessageBox.Show(
-                $"La taille et la position de la fenêtre n’ont pas pu être restaurées : {exception.Message}",
+                $"Les préférences de fenêtre et le prénom n’ont pas pu être restaurés : {exception.Message}",
                 "Paramètres de fenêtre indisponibles",
                 MessageBoxButton.OK,
                 MessageBoxImage.Warning);
@@ -74,6 +74,8 @@ public partial class MainWindow : Window
 
     private void RestoreWindowSettings(WindowSettings settings)
     {
+        PlayerNameTextBox.Text = settings.PlayerName ?? "Joueur";
+
         var virtualLeft = SystemParameters.VirtualScreenLeft;
         var virtualTop = SystemParameters.VirtualScreenTop;
         var virtualWidth = SystemParameters.VirtualScreenWidth;
@@ -141,7 +143,10 @@ public partial class MainWindow : Window
         try
         {
             _windowSettingsStore.Save(
-                new WindowSettings(bounds.Left, bounds.Top, bounds.Width, bounds.Height, state));
+                new WindowSettings(bounds.Left, bounds.Top, bounds.Width, bounds.Height, state)
+                {
+                    PlayerName = PlayerNameTextBox.Text.Trim()
+                });
         }
         catch (Exception exception) when (
             exception is IOException or UnauthorizedAccessException or JsonException)

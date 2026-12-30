@@ -18,5 +18,5 @@ votre résultat avec celui de l’ordinateur.
 Battre l’ordinateur rapporte 10 points, une égalité 5 points et une défaite aucun
 point. Le classement cumule les points par prénom et conserve les résultats sur
 la machine dans `%LOCALAPPDATA%\LeCompteEstBonNet90\highscores.json`. La taille,
-la position et l’état maximisé de la fenêtre sont également mémorisés dans
-`window-settings.json`, dans le dossier de l’application.
+la position, l’état maximisé de la fenêtre et le prénom du joueur sont mémorisés
+dans `window-settings.json`, dans le dossier de l’application.
