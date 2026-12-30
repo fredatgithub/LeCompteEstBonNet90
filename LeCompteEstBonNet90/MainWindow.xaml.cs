@@ -1,15 +1,459 @@
-﻿using System.Windows;
+using System.Globalization;
+using System.IO;
+using System.Text.Json;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Threading;
 
-namespace LeCompteEstBonNet90
+namespace LeCompteEstBonNet90;
+
+public partial class MainWindow : Window
 {
-  /// <summary>
-  /// Interaction logic for MainWindow.xaml
-  /// </summary>
-  public partial class MainWindow : Window
-  {
+    private static readonly CultureInfo FrenchCulture = CultureInfo.GetCultureInfo("fr-FR");
+    private readonly DispatcherTimer _timer;
+    private readonly HighScoreStore _highScoreStore = new();
+    private List<HighScoreEntry> _highScores = [];
+    private RoundState? _round;
+
     public MainWindow()
     {
-      InitializeComponent();
+        InitializeComponent();
+
+        _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        _timer.Tick += Timer_Tick;
+
+        try
+        {
+            _highScores = _highScoreStore.Load();
+        }
+        catch (Exception exception) when (
+            exception is IOException or UnauthorizedAccessException or JsonException)
+        {
+            MessageBox.Show(
+                $"Le classement n’a pas pu être chargé : {exception.Message}",
+                "Classement indisponible",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+        }
+
+        RenderHighScores();
+        SetInputEnabled(false);
+        UndoButton.IsEnabled = false;
+        ValidateButton.IsEnabled = false;
     }
-  }
+
+    private async void NewRoundButton_Click(object sender, RoutedEventArgs e)
+    {
+        var playerName = PlayerNameTextBox.Text.Trim();
+        if (string.IsNullOrWhiteSpace(playerName))
+        {
+            FeedbackTextBlock.Text = "Saisissez votre prénom avant de commencer.";
+            PlayerNameTextBox.Focus();
+            return;
+        }
+
+        _timer.Stop();
+        NewRoundButton.IsEnabled = false;
+        FeedbackTextBlock.Text = string.Empty;
+        ResultTextBlock.Text = string.Empty;
+        ComputerSolutionTextBlock.Text = "L’ordinateur cherche la meilleure solution…";
+
+        var (target, tiles) = GameEngine.CreateRound();
+        var round = new RoundState(target, tiles);
+        _round = round;
+        TargetTextBlock.Text = target.ToString(FrenchCulture);
+        TimerTextBlock.Text = "01:00";
+        RoundStatusTextBlock.Text = "L’ordinateur prépare sa solution…";
+        SelectionTextBlock.Text = "Sélectionnez deux nombres.";
+        HistoryTextBlock.Text = "Les opérations apparaîtront ici.";
+        RenderNumbers();
+        SetInputEnabled(false);
+        UndoButton.IsEnabled = false;
+        ValidateButton.IsEnabled = false;
+
+        round.ComputerSolution = await Task.Run(
+            () => GameEngine.FindBestSolution(round.Target, round.Tiles));
+
+        round.IsActive = true;
+        RoundStatusTextBlock.Text = "Vous avez 60 secondes. À vous de trouver le bon compte !";
+        SetInputEnabled(true);
+        _timer.Start();
+    }
+
+    private void NumberTile_Click(object sender, RoutedEventArgs e)
+    {
+        if (_round is not { IsActive: true } round ||
+            sender is not Button { Tag: int tileId })
+        {
+            return;
+        }
+
+        if (!round.SelectedTileIds.Remove(tileId))
+        {
+            if (round.SelectedTileIds.Count == 2)
+            {
+                round.SelectedTileIds.Clear();
+            }
+
+            round.SelectedTileIds.Add(tileId);
+        }
+
+        FeedbackTextBlock.Text = string.Empty;
+        RenderNumbers();
+        UpdateSelectionText();
+    }
+
+    private void OperationButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_round is not { IsActive: true } round)
+        {
+            return;
+        }
+
+        if (round.SelectedTileIds.Count != 2)
+        {
+            FeedbackTextBlock.Text = "Sélectionnez d’abord deux nombres.";
+            return;
+        }
+
+        if (sender is not Button button || button.Tag is not string operation)
+        {
+            return;
+        }
+
+        var selectedIds = round.SelectedTileIds.ToArray();
+        var leftIndex = round.Tiles.FindIndex(tile => tile.Id == selectedIds[0]);
+        var rightIndex = round.Tiles.FindIndex(tile => tile.Id == selectedIds[1]);
+        if (leftIndex < 0 || rightIndex < 0)
+        {
+            round.SelectedTileIds.Clear();
+            RenderNumbers();
+            UpdateSelectionText();
+            return;
+        }
+
+        var leftTile = round.Tiles[leftIndex];
+        var rightTile = round.Tiles[rightIndex];
+        if (!GameEngine.TryCalculate(leftTile.Value, rightTile.Value, operation, out var result))
+        {
+            FeedbackTextBlock.Text = operation switch
+            {
+                "-" => "La soustraction doit donner un résultat positif.",
+                "/" => "La division doit tomber juste.",
+                _ => "Ce calcul donne un nombre trop grand."
+            };
+            return;
+        }
+
+        var resultTile = new NumberTile(round.NextTileId++, result);
+        var insertionIndex = Math.Min(leftIndex, rightIndex);
+        round.UndoSteps.Push(new UndoStep(
+            leftTile,
+            rightTile,
+            resultTile.Id,
+            leftIndex,
+            rightIndex,
+            $"{Format(leftTile.Value)} {GetOperationSymbol(operation)} {Format(rightTile.Value)} = {Format(result)}"));
+
+        round.Tiles.RemoveAt(Math.Max(leftIndex, rightIndex));
+        round.Tiles.RemoveAt(insertionIndex);
+        round.Tiles.Insert(insertionIndex, resultTile);
+        round.SelectedTileIds.Clear();
+        round.History.Add(round.UndoSteps.Peek().Description);
+        FeedbackTextBlock.Text = string.Empty;
+        RenderNumbers();
+        RenderHistory();
+        UpdateSelectionText();
+        UndoButton.IsEnabled = round.UndoSteps.Count > 0;
+    }
+
+    private void UndoButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_round is not { IsActive: true } round || round.UndoSteps.Count == 0)
+        {
+            return;
+        }
+
+        var step = round.UndoSteps.Pop();
+        var resultIndex = round.Tiles.FindIndex(tile => tile.Id == step.ResultTileId);
+        if (resultIndex >= 0)
+        {
+            round.Tiles.RemoveAt(resultIndex);
+        }
+
+        var firstTile = step.LeftIndex < step.RightIndex ? step.LeftTile : step.RightTile;
+        var secondTile = step.LeftIndex < step.RightIndex ? step.RightTile : step.LeftTile;
+        var firstIndex = Math.Min(step.LeftIndex, step.RightIndex);
+        var secondIndex = Math.Max(step.LeftIndex, step.RightIndex);
+        round.Tiles.Insert(firstIndex, firstTile);
+        round.Tiles.Insert(secondIndex, secondTile);
+        round.History.RemoveAt(round.History.Count - 1);
+        round.SelectedTileIds.Clear();
+        FeedbackTextBlock.Text = string.Empty;
+        RenderNumbers();
+        RenderHistory();
+        UpdateSelectionText();
+        UndoButton.IsEnabled = round.UndoSteps.Count > 0;
+    }
+
+    private void ValidateButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_round is { IsActive: true })
+        {
+            FinishRound(timedOut: false);
+        }
+    }
+
+    private void Timer_Tick(object? sender, EventArgs e)
+    {
+        if (_round is not { IsActive: true } round)
+        {
+            return;
+        }
+
+        round.SecondsRemaining--;
+        TimerTextBlock.Text = TimeSpan.FromSeconds(round.SecondsRemaining).ToString(@"mm\:ss");
+        if (round.SecondsRemaining <= 0)
+        {
+            FinishRound(timedOut: true);
+        }
+    }
+
+    private void FinishRound(bool timedOut)
+    {
+        if (_round is not { IsActive: true } round || round.ComputerSolution is null)
+        {
+            return;
+        }
+
+        _timer.Stop();
+        round.IsActive = false;
+        SetInputEnabled(false);
+        UndoButton.IsEnabled = false;
+        ValidateButton.IsEnabled = false;
+        NewRoundButton.IsEnabled = true;
+        NewRoundButton.Content = "Rejouer";
+        if (timedOut)
+        {
+            TimerTextBlock.Text = "00:00";
+        }
+
+        var playerAnswer = round.Tiles
+            .OrderBy(tile => Math.Abs(tile.Value - round.Target))
+            .First();
+        var playerDistance = Math.Abs(playerAnswer.Value - round.Target);
+        var computerDistance = round.ComputerSolution.DistanceTo(round.Target);
+        var points = playerDistance < computerDistance ? 10 :
+            playerDistance == computerDistance ? 5 : 0;
+        var resultMessage = points switch
+        {
+            10 => "Bravo, vous battez l’ordinateur : +10 points !",
+            5 => "Égalité avec l’ordinateur : +5 points.",
+            _ => "L’ordinateur remporte cette manche. Retentez votre chance !"
+        };
+
+        RoundStatusTextBlock.Text = timedOut
+            ? "Temps écoulé ! Voici les résultats de la manche."
+            : "Manche terminée. Voici les résultats.";
+        ResultTextBlock.Text =
+            $"{resultMessage}\nVotre résultat : {Format(playerAnswer.Value)} " +
+            $"(écart de {Format(playerDistance)}).";
+        ComputerSolutionTextBlock.Text =
+            $"{Format(round.ComputerSolution.Value)} : {round.ComputerSolution.Expression} " +
+            $"(écart de {Format(computerDistance)})";
+        FeedbackTextBlock.Text = string.Empty;
+
+        if (points > 0)
+        {
+            try
+            {
+                _highScores = _highScoreStore.AddScore(_highScores, PlayerNameTextBox.Text.Trim(), points);
+                RenderHighScores();
+            }
+            catch (Exception exception) when (
+                exception is IOException or UnauthorizedAccessException or JsonException)
+            {
+                MessageBox.Show(
+                    $"Votre score n’a pas pu être enregistré : {exception.Message}",
+                    "Enregistrement impossible",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+            }
+        }
+    }
+
+    private void RenderNumbers()
+    {
+        NumberTilesPanel.Children.Clear();
+        if (_round is not { } round)
+        {
+            return;
+        }
+
+        for (var index = 0; index < round.Tiles.Count; index++)
+        {
+            var tile = round.Tiles[index];
+            var isSelected = round.SelectedTileIds.Contains(tile.Id);
+            var content = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            content.Children.Add(new TextBlock
+            {
+                Text = $"NOMBRE {index + 1}",
+                FontSize = 10,
+                FontWeight = FontWeights.Bold,
+                Foreground = new SolidColorBrush(Color.FromRgb(119, 132, 154)),
+                HorizontalAlignment = HorizontalAlignment.Center
+            });
+            content.Children.Add(new TextBlock
+            {
+                Text = Format(tile.Value),
+                FontSize = 26,
+                FontWeight = FontWeights.Bold,
+                Foreground = new SolidColorBrush(Color.FromRgb(23, 36, 58)),
+                HorizontalAlignment = HorizontalAlignment.Center
+            });
+
+            var tileButton = new Button
+            {
+                Content = content,
+                Tag = tile.Id,
+                Style = (Style)FindResource("NumberTileButton"),
+                BorderBrush = isSelected
+                    ? new SolidColorBrush(Color.FromRgb(20, 125, 112))
+                    : new SolidColorBrush(Color.FromRgb(220, 228, 239)),
+                Background = isSelected
+                    ? new SolidColorBrush(Color.FromRgb(234, 244, 242))
+                    : Brushes.White,
+                IsEnabled = round.IsActive
+            };
+            tileButton.Click += NumberTile_Click;
+            NumberTilesPanel.Children.Add(tileButton);
+        }
+    }
+
+    private void RenderHistory()
+    {
+        HistoryTextBlock.Text = _round is { History.Count: > 0 } round
+            ? string.Join(Environment.NewLine, round.History)
+            : "Les opérations apparaîtront ici.";
+    }
+
+    private void RenderHighScores()
+    {
+        HighScoresPanel.Children.Clear();
+        HighScoreEmptyTextBlock.Visibility = _highScores.Count == 0
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+
+        foreach (var (entry, index) in _highScores.Take(5).Select((entry, index) => (entry, index)))
+        {
+            var row = new Grid { Margin = new Thickness(0, 0, 0, 14) };
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(34) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            var rank = new TextBlock
+            {
+                Text = (index + 1).ToString("00", FrenchCulture),
+                Foreground = index == 0
+                    ? new SolidColorBrush(Color.FromRgb(20, 125, 112))
+                    : new SolidColorBrush(Color.FromRgb(137, 149, 168)),
+                FontWeight = FontWeights.Bold,
+                FontSize = 14,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            Grid.SetColumn(rank, 0);
+            row.Children.Add(rank);
+
+            var playerDetails = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            playerDetails.Children.Add(new TextBlock
+            {
+                Text = entry.Name,
+                Foreground = new SolidColorBrush(Color.FromRgb(36, 51, 77)),
+                FontWeight = FontWeights.SemiBold,
+                FontSize = 14
+            });
+            playerDetails.Children.Add(new TextBlock
+            {
+                Text = entry.PlayedAt.ToString("dd/MM/yyyy", FrenchCulture),
+                Foreground = new SolidColorBrush(Color.FromRgb(137, 149, 168)),
+                FontSize = 10,
+                Margin = new Thickness(0, 2, 0, 0)
+            });
+            Grid.SetColumn(playerDetails, 1);
+            row.Children.Add(playerDetails);
+
+            var score = new TextBlock
+            {
+                Text = $"{entry.Score} pts",
+                Foreground = new SolidColorBrush(Color.FromRgb(23, 36, 58)),
+                FontWeight = FontWeights.Bold,
+                FontSize = 14,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            Grid.SetColumn(score, 2);
+            row.Children.Add(score);
+            HighScoresPanel.Children.Add(row);
+        }
+    }
+
+    private void SetInputEnabled(bool isEnabled)
+    {
+        AddButton.IsEnabled = isEnabled;
+        SubtractButton.IsEnabled = isEnabled;
+        MultiplyButton.IsEnabled = isEnabled;
+        DivideButton.IsEnabled = isEnabled;
+        ValidateButton.IsEnabled = isEnabled;
+        UndoButton.IsEnabled = isEnabled && _round?.UndoSteps.Count > 0;
+        foreach (var tileButton in NumberTilesPanel.Children.OfType<Button>())
+        {
+            tileButton.IsEnabled = isEnabled;
+        }
+    }
+
+    private void UpdateSelectionText()
+    {
+        if (_round is not { } round || round.SelectedTileIds.Count == 0)
+        {
+            SelectionTextBlock.Text = "Sélectionnez deux nombres.";
+            return;
+        }
+
+        var selectedValues = round.SelectedTileIds
+            .Select(id => round.Tiles.FirstOrDefault(tile => tile.Id == id)?.Value)
+            .Where(value => value.HasValue)
+            .Select(value => Format(value!.Value));
+        SelectionTextBlock.Text = $"{string.Join(" et ", selectedValues)} sélectionné(s)";
+    }
+
+    private static string GetOperationSymbol(string operation) => operation switch
+    {
+        "*" => "×",
+        "/" => "÷",
+        "-" => "−",
+        _ => "+"
+    };
+
+    private static string Format(long value) => value.ToString("N0", FrenchCulture);
+
+    private sealed class RoundState(int target, List<NumberTile> tiles)
+    {
+        public int Target { get; } = target;
+        public List<NumberTile> Tiles { get; } = tiles;
+        public List<int> SelectedTileIds { get; } = [];
+        public Stack<UndoStep> UndoSteps { get; } = new();
+        public List<string> History { get; } = [];
+        public int NextTileId { get; set; } = tiles.Max(tile => tile.Id) + 1;
+        public int SecondsRemaining { get; set; } = 60;
+        public bool IsActive { get; set; }
+        public ComputerSolution? ComputerSolution { get; set; }
+    }
+
+    private sealed record UndoStep(
+        NumberTile LeftTile,
+        NumberTile RightTile,
+        int ResultTileId,
+        int LeftIndex,
+        int RightIndex,
+        string Description);
 }
