@@ -2,8 +2,7 @@
 
 Voici un exemple :
 
-[Exemple](https://www.google.com)
-Screenshot-sample_ 2026-12-31 01h49m59s.png
+[Exemple](https://github.com/fredatgithub/LeCompteEstBonNet90/blob/master/Screenshot-sample_%202026-12-31_01h49m59s.png)
 
 ## Français
 
