@@ -20,5 +20,6 @@ votre résultat avec celui de l’ordinateur.
 Battre l’ordinateur rapporte 10 points, une égalité 5 points et une défaite aucun
 point. Le classement cumule les points par prénom et conserve les résultats dans
 `highscores.json`, dans le dossier de l’application. La taille,
-la position, l’état maximisé de la fenêtre, le prénom du joueur et le choix du
-chronomètre sont mémorisés dans `window-settings.json`, dans le dossier de l’application.
+la position, l’état maximisé de la fenêtre, le prénom, le choix du chronomètre et
+le thème clair ou sombre sont mémorisés dans `window-settings.json`, dans le
+dossier de l’application.

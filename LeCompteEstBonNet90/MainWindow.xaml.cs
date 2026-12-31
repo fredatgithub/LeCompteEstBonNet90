@@ -13,8 +13,36 @@ namespace LeCompteEstBonNet90;
 public partial class MainWindow : Window
 {
     private static readonly CultureInfo FrenchCulture = CultureInfo.GetCultureInfo("fr-FR");
+    private static readonly Dictionary<string, Color> DarkThemePalette = new()
+    {
+        ["WindowBackgroundBrush"] = Color.FromRgb(18, 24, 34),
+        ["SurfaceBrush"] = Color.FromRgb(28, 37, 50),
+        ["HistoryBackgroundBrush"] = Color.FromRgb(36, 46, 61),
+        ["DarkPanelBrush"] = Color.FromRgb(16, 27, 44),
+        ["InsetPanelBrush"] = Color.FromRgb(36, 53, 76),
+        ["HeadingTextBrush"] = Color.FromRgb(241, 245, 249),
+        ["BodyTextBrush"] = Color.FromRgb(199, 210, 224),
+        ["MutedTextBrush"] = Color.FromRgb(166, 180, 199),
+        ["HighScoreMutedBrush"] = Color.FromRgb(153, 168, 188),
+        ["BorderBrush"] = Color.FromRgb(54, 69, 88),
+        ["AccentBrush"] = Color.FromRgb(49, 179, 159),
+        ["AccentSoftBrush"] = Color.FromRgb(28, 57, 54),
+        ["AccentTextBrush"] = Color.FromRgb(187, 225, 215),
+        ["TimerBackgroundBrush"] = Color.FromRgb(66, 55, 36),
+        ["TimerTextBrush"] = Color.FromRgb(255, 214, 145),
+        ["HistoryTextBrush"] = Color.FromRgb(203, 213, 225),
+        ["ErrorTextBrush"] = Color.FromRgb(255, 144, 144),
+        ["DarkPanelMutedTextBrush"] = Color.FromRgb(177, 194, 215),
+        ["InsetMutedTextBrush"] = Color.FromRgb(202, 215, 232),
+        ["ResultTextBrush"] = Color.FromRgb(185, 230, 220),
+        ["SecondaryButtonBackgroundBrush"] = Color.FromRgb(51, 66, 86),
+        ["SecondaryButtonTextBrush"] = Color.FromRgb(241, 245, 249),
+        ["HighScoreAccentBrush"] = Color.FromRgb(72, 198, 178)
+    };
+
     private readonly DispatcherTimer _timer;
     private readonly DispatcherTimer _windowSaveTimer;
+    private readonly Dictionary<string, Brush> _lightThemeBrushes = [];
     private readonly HighScoreStore _highScoreStore = new();
     private readonly WindowSettingsStore _windowSettingsStore = new();
     private List<HighScoreEntry> _highScores = [];
@@ -23,6 +51,11 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+
+        foreach (var key in DarkThemePalette.Keys)
+        {
+            _lightThemeBrushes.Add(key, (Brush)Resources[key]);
+        }
 
         var version = GetType().Assembly.GetName().Version;
         if (version is not null)
@@ -56,6 +89,8 @@ public partial class MainWindow : Window
 
         TimerEnabledCheckBox.Checked += TimerEnabledCheckBox_Changed;
         TimerEnabledCheckBox.Unchecked += TimerEnabledCheckBox_Changed;
+        ThemeComboBox.SelectionChanged += ThemeComboBox_SelectionChanged;
+        ApplyTheme(ThemeComboBox.SelectedIndex == 1);
         RefreshClockDisplay();
 
         LocationChanged += WindowPlacementChanged;
@@ -87,6 +122,7 @@ public partial class MainWindow : Window
     {
         PlayerNameTextBox.Text = settings.PlayerName ?? "Joueur";
         TimerEnabledCheckBox.IsChecked = settings.TimerEnabled ?? true;
+        ThemeComboBox.SelectedIndex = settings.Theme == "Dark" ? 1 : 0;
 
         var virtualLeft = SystemParameters.VirtualScreenLeft;
         var virtualTop = SystemParameters.VirtualScreenTop;
@@ -158,7 +194,8 @@ public partial class MainWindow : Window
                 new WindowSettings(bounds.Left, bounds.Top, bounds.Width, bounds.Height, state)
                 {
                     PlayerName = PlayerNameTextBox.Text.Trim(),
-                    TimerEnabled = TimerEnabledCheckBox.IsChecked == true
+                    TimerEnabled = TimerEnabledCheckBox.IsChecked == true,
+                    Theme = ThemeComboBox.SelectedIndex == 1 ? "Dark" : "Light"
                 });
         }
         catch (Exception exception) when (
@@ -180,6 +217,29 @@ public partial class MainWindow : Window
             _windowSaveTimer.Stop();
             _windowSaveTimer.Start();
         }
+    }
+
+    private void ThemeComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        ApplyTheme(ThemeComboBox.SelectedIndex == 1);
+        if (IsLoaded)
+        {
+            _windowSaveTimer.Stop();
+            _windowSaveTimer.Start();
+        }
+    }
+
+    private void ApplyTheme(bool useDarkTheme)
+    {
+        foreach (var (key, darkColor) in DarkThemePalette)
+        {
+            Resources[key] = useDarkTheme
+                ? new SolidColorBrush(darkColor)
+                : _lightThemeBrushes[key];
+        }
+
+        RenderNumbers();
+        RenderHighScores();
     }
 
     private void RefreshClockDisplay()
@@ -471,36 +531,39 @@ public partial class MainWindow : Window
             var tile = round.Tiles[index];
             var isSelected = round.SelectedTileIds.Contains(tile.Id);
             var content = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-            content.Children.Add(new TextBlock
+            var tileLabel = new TextBlock
             {
                 Text = $"NOMBRE {index + 1}",
                 FontSize = 10,
                 FontWeight = FontWeights.Bold,
-                Foreground = new SolidColorBrush(Color.FromRgb(119, 132, 154)),
                 HorizontalAlignment = HorizontalAlignment.Center
-            });
-            content.Children.Add(new TextBlock
+            };
+            tileLabel.SetResourceReference(TextBlock.ForegroundProperty, "MutedTextBrush");
+            content.Children.Add(tileLabel);
+
+            var tileValue = new TextBlock
             {
                 Text = Format(tile.Value),
                 FontSize = 26,
                 FontWeight = FontWeights.Bold,
-                Foreground = new SolidColorBrush(Color.FromRgb(23, 36, 58)),
                 HorizontalAlignment = HorizontalAlignment.Center
-            });
+            };
+            tileValue.SetResourceReference(TextBlock.ForegroundProperty, "HeadingTextBrush");
+            content.Children.Add(tileValue);
 
             var tileButton = new Button
             {
                 Content = content,
                 Tag = tile.Id,
                 Style = (Style)FindResource("NumberTileButton"),
-                BorderBrush = isSelected
-                    ? new SolidColorBrush(Color.FromRgb(20, 125, 112))
-                    : new SolidColorBrush(Color.FromRgb(220, 228, 239)),
-                Background = isSelected
-                    ? new SolidColorBrush(Color.FromRgb(234, 244, 242))
-                    : Brushes.White,
                 IsEnabled = round.IsActive
             };
+            tileButton.SetResourceReference(
+                Control.BorderBrushProperty,
+                isSelected ? "AccentBrush" : "BorderBrush");
+            tileButton.SetResourceReference(
+                Control.BackgroundProperty,
+                isSelected ? "AccentSoftBrush" : "SurfaceBrush");
             tileButton.Click += NumberTile_Click;
             NumberTilesPanel.Children.Add(tileButton);
         }
@@ -530,42 +593,45 @@ public partial class MainWindow : Window
             var rank = new TextBlock
             {
                 Text = (index + 1).ToString("00", FrenchCulture),
-                Foreground = index == 0
-                    ? new SolidColorBrush(Color.FromRgb(20, 125, 112))
-                    : new SolidColorBrush(Color.FromRgb(137, 149, 168)),
                 FontWeight = FontWeights.Bold,
                 FontSize = 14,
                 VerticalAlignment = VerticalAlignment.Center
             };
+            rank.SetResourceReference(
+                TextBlock.ForegroundProperty,
+                index == 0 ? "HighScoreAccentBrush" : "HighScoreMutedBrush");
             Grid.SetColumn(rank, 0);
             row.Children.Add(rank);
 
             var playerDetails = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-            playerDetails.Children.Add(new TextBlock
+            var playerName = new TextBlock
             {
                 Text = entry.Name,
-                Foreground = new SolidColorBrush(Color.FromRgb(36, 51, 77)),
                 FontWeight = FontWeights.SemiBold,
                 FontSize = 14
-            });
-            playerDetails.Children.Add(new TextBlock
+            };
+            playerName.SetResourceReference(TextBlock.ForegroundProperty, "HeadingTextBrush");
+            playerDetails.Children.Add(playerName);
+
+            var playedDate = new TextBlock
             {
                 Text = entry.PlayedAt.ToString("dd/MM/yyyy", FrenchCulture),
-                Foreground = new SolidColorBrush(Color.FromRgb(137, 149, 168)),
                 FontSize = 10,
                 Margin = new Thickness(0, 2, 0, 0)
-            });
+            };
+            playedDate.SetResourceReference(TextBlock.ForegroundProperty, "HighScoreMutedBrush");
+            playerDetails.Children.Add(playedDate);
             Grid.SetColumn(playerDetails, 1);
             row.Children.Add(playerDetails);
 
             var score = new TextBlock
             {
                 Text = $"{entry.Score} pts",
-                Foreground = new SolidColorBrush(Color.FromRgb(23, 36, 58)),
                 FontWeight = FontWeights.Bold,
                 FontSize = 14,
                 VerticalAlignment = VerticalAlignment.Center
             };
+            score.SetResourceReference(TextBlock.ForegroundProperty, "HeadingTextBrush");
             Grid.SetColumn(score, 2);
             row.Children.Add(score);
             HighScoresPanel.Children.Add(row);

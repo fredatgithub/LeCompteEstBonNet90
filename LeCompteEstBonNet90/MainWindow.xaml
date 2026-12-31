@@ -4,11 +4,35 @@
         Title="Le compte est bon" Height="790" Width="1180"
         MinHeight="700" MinWidth="980"
         WindowStartupLocation="CenterScreen"
-        Background="#F3F6FB">
+        Background="{DynamicResource WindowBackgroundBrush}">
     <Window.Resources>
+        <SolidColorBrush x:Key="WindowBackgroundBrush" Color="#F3F6FB"/>
+        <SolidColorBrush x:Key="SurfaceBrush" Color="White"/>
+        <SolidColorBrush x:Key="HistoryBackgroundBrush" Color="#F5F7FA"/>
+        <SolidColorBrush x:Key="DarkPanelBrush" Color="#17243A"/>
+        <SolidColorBrush x:Key="InsetPanelBrush" Color="#24344F"/>
+        <SolidColorBrush x:Key="HeadingTextBrush" Color="#17243A"/>
+        <SolidColorBrush x:Key="BodyTextBrush" Color="#66748A"/>
+        <SolidColorBrush x:Key="MutedTextBrush" Color="#77849A"/>
+        <SolidColorBrush x:Key="HighScoreMutedBrush" Color="#8995A8"/>
+        <SolidColorBrush x:Key="BorderBrush" Color="#DCE4EF"/>
+        <SolidColorBrush x:Key="AccentBrush" Color="#147D70"/>
+        <SolidColorBrush x:Key="AccentSoftBrush" Color="#EAF4F2"/>
+        <SolidColorBrush x:Key="AccentTextBrush" Color="#365F59"/>
+        <SolidColorBrush x:Key="TimerBackgroundBrush" Color="#FFF4E4"/>
+        <SolidColorBrush x:Key="TimerTextBrush" Color="#9B6B25"/>
+        <SolidColorBrush x:Key="HistoryTextBrush" Color="#4E5D73"/>
+        <SolidColorBrush x:Key="ErrorTextBrush" Color="#B54747"/>
+        <SolidColorBrush x:Key="DarkPanelMutedTextBrush" Color="#9BAAC0"/>
+        <SolidColorBrush x:Key="InsetMutedTextBrush" Color="#A8B6CA"/>
+        <SolidColorBrush x:Key="ResultTextBrush" Color="#A8E2D7"/>
+        <SolidColorBrush x:Key="SecondaryButtonBackgroundBrush" Color="#E8EDF5"/>
+        <SolidColorBrush x:Key="SecondaryButtonTextBrush" Color="#24334D"/>
+        <SolidColorBrush x:Key="HighScoreAccentBrush" Color="#147D70"/>
+
         <Style x:Key="PrimaryButton" TargetType="Button">
             <Setter Property="Foreground" Value="White"/>
-            <Setter Property="Background" Value="#147D70"/>
+            <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="Padding" Value="18,11"/>
             <Setter Property="FontSize" Value="14"/>
@@ -34,15 +58,15 @@
             </Setter>
         </Style>
         <Style x:Key="SecondaryButton" TargetType="Button" BasedOn="{StaticResource PrimaryButton}">
-            <Setter Property="Foreground" Value="#24334D"/>
-            <Setter Property="Background" Value="#E8EDF5"/>
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryButtonTextBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource SecondaryButtonBackgroundBrush}"/>
         </Style>
         <Style x:Key="NumberTileButton" TargetType="Button">
             <Setter Property="Width" Value="125"/>
             <Setter Property="Height" Value="88"/>
             <Setter Property="Margin" Value="5"/>
-            <Setter Property="Background" Value="White"/>
-            <Setter Property="BorderBrush" Value="#DCE4EF"/>
+            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
             <Setter Property="BorderThickness" Value="2"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
@@ -55,7 +79,7 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="TileBorder" Property="BorderBrush" Value="#147D70"/>
+                                <Setter TargetName="TileBorder" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter TargetName="TileBorder" Property="Opacity" Value="0.55"/>
@@ -64,6 +88,27 @@
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
+        </Style>
+        <Style x:Key="ThemeComboBoxItem" TargetType="ComboBoxItem">
+            <Setter Property="Foreground" Value="{DynamicResource HeadingTextBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+            <Setter Property="Padding" Value="8,5"/>
+            <Style.Triggers>
+                <Trigger Property="IsHighlighted" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}"/>
+                </Trigger>
+                <Trigger Property="IsSelected" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+                    <Setter Property="Foreground" Value="White"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="ThemeComboBox" TargetType="ComboBox">
+            <Setter Property="Foreground" Value="{DynamicResource HeadingTextBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="Padding" Value="8,5"/>
+            <Setter Property="ItemContainerStyle" Value="{StaticResource ThemeComboBoxItem}"/>
         </Style>
         <Style x:Key="OperationButton" TargetType="Button" BasedOn="{StaticResource PrimaryButton}">
             <Setter Property="Width" Value="54"/>
@@ -82,18 +127,26 @@
 
         <Grid Grid.Row="0" Margin="0,0,0,22">
             <StackPanel>
-                <TextBlock Text="LE COMPTE EST BON" Foreground="#147D70"
+                <TextBlock Text="LE COMPTE EST BON" Foreground="{DynamicResource AccentBrush}"
                            FontSize="12" FontWeight="Bold"/>
-                <TextBlock Text="À vous de jouer !" Foreground="#17243A"
+                <TextBlock Text="À vous de jouer !" Foreground="{DynamicResource HeadingTextBrush}"
                            FontSize="30" FontWeight="Bold" Margin="0,4,0,0"/>
             </StackPanel>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                <TextBlock Text="Votre prénom" Foreground="#66748A" FontSize="13"
+                <TextBlock Text="Thème" Foreground="{DynamicResource BodyTextBrush}" FontSize="13"
+                           VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <ComboBox x:Name="ThemeComboBox" Width="110" Height="38" SelectedIndex="0"
+                          Style="{StaticResource ThemeComboBox}" Margin="0,0,18,0">
+                    <ComboBoxItem Content="Clair"/>
+                    <ComboBoxItem Content="Sombre"/>
+                </ComboBox>
+                <TextBlock Text="Votre prénom" Foreground="{DynamicResource BodyTextBrush}" FontSize="13"
                            VerticalAlignment="Center" Margin="0,0,10,0"/>
                 <TextBox x:Name="PlayerNameTextBox" Text="Joueur" MaxLength="24"
                          Width="150" Height="38" Padding="10,7" FontSize="14"
-                         VerticalContentAlignment="Center" BorderBrush="#DCE4EF"
-                         Background="White"/>
+                         VerticalContentAlignment="Center" BorderBrush="{DynamicResource BorderBrush}"
+                         Background="{DynamicResource SurfaceBrush}"
+                         Foreground="{DynamicResource HeadingTextBrush}"/>
             </StackPanel>
         </Grid>
 
@@ -106,24 +159,24 @@
 
             <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto">
                 <StackPanel>
-                    <Border Background="White" CornerRadius="18" Padding="24">
+                    <Border Background="{DynamicResource SurfaceBrush}" CornerRadius="18" Padding="24">
                         <StackPanel>
                             <Grid>
                                 <StackPanel>
-                                    <TextBlock Text="OBJECTIF À ATTEINDRE" Foreground="#77849A"
+                                    <TextBlock Text="OBJECTIF À ATTEINDRE" Foreground="{DynamicResource MutedTextBrush}"
                                                FontSize="12" FontWeight="Bold"/>
-                                    <TextBlock x:Name="TargetTextBlock" Text="—" Foreground="#17243A"
+                                    <TextBlock x:Name="TargetTextBlock" Text="—" Foreground="{DynamicResource HeadingTextBrush}"
                                                FontSize="54" FontWeight="Bold" Margin="0,4,0,0"/>
                                 </StackPanel>
                                 <Border HorizontalAlignment="Right" VerticalAlignment="Center"
-                                        Background="#FFF4E4" CornerRadius="12" Padding="14,10">
+                                        Background="{DynamicResource TimerBackgroundBrush}" CornerRadius="12" Padding="14,10">
                                     <StackPanel>
-                                        <TextBlock Text="TEMPS RESTANT" Foreground="#9B6B25"
+                                        <TextBlock Text="TEMPS RESTANT" Foreground="{DynamicResource TimerTextBrush}"
                                                    x:Name="TimerHeadingTextBlock" FontSize="10" FontWeight="Bold"/>
-                                        <TextBlock x:Name="TimerTextBlock" Text="01:00" Foreground="#9B6B25"
+                                        <TextBlock x:Name="TimerTextBlock" Text="01:00" Foreground="{DynamicResource TimerTextBrush}"
                                                    FontSize="25" FontWeight="Bold" HorizontalAlignment="Center"/>
                                         <CheckBox x:Name="TimerEnabledCheckBox" Content="Activer le chrono"
-                                                  IsChecked="True" Foreground="#9B6B25" FontSize="11"
+                                                  IsChecked="True" Foreground="{DynamicResource TimerTextBrush}" FontSize="11"
                                                   HorizontalAlignment="Center" Margin="0,5,0,0"/>
                                     </StackPanel>
                                 </Border>
@@ -131,16 +184,16 @@
 
                             <TextBlock x:Name="RoundStatusTextBlock"
                                        Text="Lancez une manche pour découvrir les nombres."
-                                       Foreground="#66748A" FontSize="14" Margin="0,12,0,18"
+                                       Foreground="{DynamicResource BodyTextBrush}" FontSize="14" Margin="0,12,0,18"
                                        TextWrapping="Wrap"/>
 
-                            <TextBlock Text="VOS 6 NOMBRES" Foreground="#77849A"
+                            <TextBlock Text="VOS 6 NOMBRES" Foreground="{DynamicResource MutedTextBrush}"
                                        FontSize="12" FontWeight="Bold"/>
                             <WrapPanel x:Name="NumberTilesPanel" Margin="0,8,0,10"
                                        HorizontalAlignment="Center"/>
 
                             <TextBlock x:Name="SelectionTextBlock" Text="Sélectionnez deux nombres."
-                                       Foreground="#66748A" FontSize="13" Margin="0,0,0,12"
+                                       Foreground="{DynamicResource BodyTextBrush}" FontSize="13" Margin="0,0,0,12"
                                        HorizontalAlignment="Center"/>
 
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
@@ -152,16 +205,16 @@
                                         Margin="12,3,3,3" Padding="13,8" Click="UndoButton_Click"/>
                             </StackPanel>
 
-                            <TextBlock x:Name="FeedbackTextBlock" Text="" Foreground="#B54747"
+                            <TextBlock x:Name="FeedbackTextBlock" Text="" Foreground="{DynamicResource ErrorTextBrush}"
                                        FontSize="13" Margin="0,12,0,0" TextWrapping="Wrap"
                                        HorizontalAlignment="Center"/>
 
-                            <Border Background="#F5F7FA" CornerRadius="10" Padding="12" Margin="0,16,0,0">
+                            <Border Background="{DynamicResource HistoryBackgroundBrush}" CornerRadius="10" Padding="12" Margin="0,16,0,0">
                                 <StackPanel>
-                                    <TextBlock Text="VOS CALCULS" Foreground="#77849A" FontSize="10"
+                                    <TextBlock Text="VOS CALCULS" Foreground="{DynamicResource MutedTextBrush}" FontSize="10"
                                                FontWeight="Bold" Margin="0,0,0,6"/>
                                     <TextBlock x:Name="HistoryTextBlock" Text="Les opérations apparaîtront ici."
-                                               Foreground="#4E5D73" FontSize="13" TextWrapping="Wrap"/>
+                                               Foreground="{DynamicResource HistoryTextBrush}" FontSize="13" TextWrapping="Wrap"/>
                                 </StackPanel>
                             </Border>
 
@@ -175,44 +228,45 @@
                         </StackPanel>
                     </Border>
 
-                    <Border Background="#EAF4F2" CornerRadius="14" Padding="16" Margin="0,16,0,0">
+                    <Border Background="{DynamicResource AccentSoftBrush}" CornerRadius="14" Padding="16" Margin="0,16,0,0">
                         <TextBlock Text="Règles : sélectionnez deux nombres puis choisissez +, −, × ou ÷. Chaque nombre ne peut être utilisé qu’une fois ; les soustractions doivent rester positives et les divisions tomber juste. Activez le chrono pour une manche de 60 secondes, ou désactivez-le pour vous entraîner. Battez l’ordinateur pour gagner 10 points, faites jeu égal pour en gagner 5."
-                                   Foreground="#365F59" FontSize="12" TextWrapping="Wrap" LineHeight="19"/>
+                                   Foreground="{DynamicResource AccentTextBrush}" FontSize="12" TextWrapping="Wrap" LineHeight="19"/>
                     </Border>
                 </StackPanel>
             </ScrollViewer>
 
             <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto">
                 <StackPanel>
-                    <Border Background="#17243A" CornerRadius="18" Padding="22">
+                    <Border Background="{DynamicResource DarkPanelBrush}" CornerRadius="18" Padding="22">
                         <StackPanel>
-                            <TextBlock Text="LE DÉFI DU JOUR" Foreground="#9BAAC0"
+                            <TextBlock Text="LE DÉFI DU JOUR" Foreground="{DynamicResource DarkPanelMutedTextBrush}"
                                        FontSize="11" FontWeight="Bold"/>
                             <TextBlock Text="Vous contre&#x0a;l’ordinateur" Foreground="White"
                                        FontSize="24" FontWeight="Bold" Margin="0,8,0,18"/>
-                            <Border Background="#24344F" CornerRadius="12" Padding="14">
+                            <Border Background="{DynamicResource InsetPanelBrush}" CornerRadius="12" Padding="14">
                                 <StackPanel>
                                     <TextBlock x:Name="ComputerSolutionHeadingTextBlock"
-                                               Text="MEILLEURE SOLUTION" Foreground="#A8B6CA"
+                                               Text="MEILLEURE SOLUTION" Foreground="{DynamicResource InsetMutedTextBrush}"
                                                FontSize="10" FontWeight="Bold"/>
                                     <TextBlock x:Name="ComputerSolutionTextBlock" Text="À découvrir après la manche"
                                                Foreground="White" FontSize="14" Margin="0,7,0,0"
                                                TextWrapping="Wrap"/>
                                 </StackPanel>
                             </Border>
-                            <TextBlock x:Name="ResultTextBlock" Text="" Foreground="#A8E2D7"
+                            <TextBlock x:Name="ResultTextBlock" Text=""
+                                       Foreground="{DynamicResource ResultTextBrush}"
                                        FontSize="13" FontWeight="SemiBold" Margin="0,14,0,0"
                                        TextWrapping="Wrap"/>
                         </StackPanel>
                     </Border>
 
-                    <Border Background="White" CornerRadius="18" Padding="22" Margin="0,16,0,0">
+                    <Border Background="{DynamicResource SurfaceBrush}" CornerRadius="18" Padding="22" Margin="0,16,0,0">
                         <StackPanel>
                             <Grid Margin="0,0,0,14">
                                 <StackPanel>
-                                    <TextBlock Text="CLASSEMENT" Foreground="#17243A"
+                                    <TextBlock Text="CLASSEMENT" Foreground="{DynamicResource HeadingTextBrush}"
                                                FontSize="19" FontWeight="Bold"/>
-                                    <TextBlock Text="Les meilleurs joueurs" Foreground="#77849A"
+                                    <TextBlock Text="Les meilleurs joueurs" Foreground="{DynamicResource MutedTextBrush}"
                                                FontSize="12" Margin="0,3,0,0"/>
                                 </StackPanel>
                                 <TextBlock Text="🏆" FontSize="22" HorizontalAlignment="Right"
@@ -220,7 +274,7 @@
                             </Grid>
                             <StackPanel x:Name="HighScoresPanel"/>
                             <TextBlock x:Name="HighScoreEmptyTextBlock" Text="Aucun score pour le moment. À vous d’ouvrir le classement !"
-                                       Foreground="#8995A8" FontSize="12" TextWrapping="Wrap"
+                                       Foreground="{DynamicResource HighScoreMutedBrush}" FontSize="12" TextWrapping="Wrap"
                                        Margin="0,4,0,0"/>
                         </StackPanel>
                     </Border>
