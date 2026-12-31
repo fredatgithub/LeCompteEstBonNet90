@@ -23,6 +23,12 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
 
+        var version = GetType().Assembly.GetName().Version;
+        if (version is not null)
+        {
+            Title = $"Le compte est bon - v{version.Major}.{version.Minor}.{version.Build}";
+        }
+
         _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         _timer.Tick += Timer_Tick;
 
