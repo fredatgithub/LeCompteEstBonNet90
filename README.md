@@ -2,7 +2,7 @@
 
 ## Français
 
-Jeu WPF inspiré de l’épreuve « Le compte est bon ». Trouvez une combinaison
+Jeu WPF inspiré du jeu TV « Des chiffres et des lettres - Le compte est bon ». Trouvez une combinaison
 arithmétique pour atteindre la cible avant l’ordinateur.
 
 ### Jouer
@@ -26,7 +26,7 @@ la fenêtre, le prénom, le chronomètre, le thème et la langue sont mémorisé
 
 ## English
 
-A WPF game inspired by the French TV game “Le compte est bon”. Find an arithmetic
+A WPF game inspired by the French TV game “Des chiffres et des lettres - Le compte est bon”. Find an arithmetic
 expression that reaches the target before the computer does.
 
 ### How to play
@@ -47,7 +47,7 @@ and language preferences are saved in `window-settings.json` in the same folder.
 
 ## Español
 
-Juego WPF inspirado en el concurso francés «Le compte est bon». Encuentra una
+Juego WPF inspirado en el concurso francés «Des chiffres et des lettres - Le compte est bon». Encuentra una
 operación aritmética que alcance el objetivo antes que el ordenador.
 
 ### Cómo jugar
@@ -69,7 +69,7 @@ carpeta.
 
 ## Deutsch
 
-Ein WPF-Spiel, inspiriert vom französischen TV-Spiel „Le compte est bon“. Finde
+Ein WPF-Spiel, inspiriert vom französischen TV-Spiel „Des chiffres et des lettres - Le compte est bon“. Finde
 einen Rechenausdruck, der die Zielzahl vor dem Computer erreicht.
 
 ### Spielanleitung
