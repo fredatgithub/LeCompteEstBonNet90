@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.IO;
+using System.Diagnostics;
 using System.Text.Json;
 using System.ComponentModel;
 using System.Windows;
@@ -226,8 +227,15 @@ public partial class MainWindow : Window
         UndoButton.IsEnabled = false;
         ValidateButton.IsEnabled = false;
 
+        var solutionStopwatch = Stopwatch.StartNew();
         round.ComputerSolution = await Task.Run(
             () => GameEngine.FindBestSolution(round.Target, round.Tiles));
+        solutionStopwatch.Stop();
+        ComputerSolutionHeadingTextBlock.Text = "SOLUTION TROUVÉE";
+        ComputerSolutionTextBlock.Text =
+            $"L’ordinateur a trouvé une solution en " +
+            $"{solutionStopwatch.Elapsed.TotalSeconds.ToString("0.00", FrenchCulture)} seconde(s). " +
+            "Validez votre solution pour afficher son résultat.";
 
         round.IsActive = true;
         RoundStatusTextBlock.Text = round.TimerEnabled

@@ -14,7 +14,8 @@ votre résultat avec celui de l’ordinateur.
   doit donner un résultat positif.
 - Le chronomètre de 60 secondes est facultatif : décochez **Activer le chrono**
   pour vous entraîner sans limite de temps. **Annuler** restaure la dernière
-  opération ; **Valider ma réponse** termine la manche plus tôt.
+  opération ; **Valider ma solution** termine la manche et révèle celle de
+  l’ordinateur.
 
 Battre l’ordinateur rapporte 10 points, une égalité 5 points et une défaite aucun
 point. Le classement cumule les points par prénom et conserve les résultats dans
