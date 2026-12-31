@@ -1,5 +1,9 @@
 # Le compte est bon (.NET 9)
 
+Voici un exemple :
+
+Screenshot-sample_ 2026-12-31 01h49m59s.png
+
 ## Français
 
 Jeu WPF inspiré du jeu TV « Des chiffres et des lettres - Le compte est bon ». Trouvez une combinaison
