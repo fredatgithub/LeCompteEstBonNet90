@@ -2,6 +2,7 @@
 
 Voici un exemple :
 
+[Exemple](https://www.google.com)
 Screenshot-sample_ 2026-12-31 01h49m59s.png
 
 ## Français
