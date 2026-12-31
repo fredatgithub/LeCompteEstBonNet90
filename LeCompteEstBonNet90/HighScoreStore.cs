@@ -8,19 +8,21 @@ internal sealed record HighScoreEntry(string Name, int Score, DateTime PlayedAt)
 internal sealed class HighScoreStore
 {
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
-    private readonly string _filePath = Path.Combine(
+    private readonly string _filePath = Path.Combine(AppContext.BaseDirectory, "highscores.json");
+    private readonly string _legacyFilePath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "LeCompteEstBonNet90",
         "highscores.json");
 
     public List<HighScoreEntry> Load()
     {
-        if (!File.Exists(_filePath))
+        var sourcePath = File.Exists(_filePath) ? _filePath : _legacyFilePath;
+        if (!File.Exists(sourcePath))
         {
             return [];
         }
 
-        var entries = JsonSerializer.Deserialize<List<HighScoreEntry>>(File.ReadAllText(_filePath))
+        var entries = JsonSerializer.Deserialize<List<HighScoreEntry>>(File.ReadAllText(sourcePath))
                       ?? throw new InvalidDataException("Le fichier de scores est vide ou invalide.");
 
         if (entries.Any(entry => string.IsNullOrWhiteSpace(entry.Name) || entry.Score < 0))
