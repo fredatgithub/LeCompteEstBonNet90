@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Markup;
 using System.Windows.Media;
 using System.Windows.Threading;
 
@@ -12,7 +13,15 @@ namespace LeCompteEstBonNet90;
 
 public partial class MainWindow : Window
 {
-    private static readonly CultureInfo FrenchCulture = CultureInfo.GetCultureInfo("fr-FR");
+    private static readonly IReadOnlyDictionary<string, CultureInfo> LanguageCultures =
+        new Dictionary<string, CultureInfo>(StringComparer.Ordinal)
+        {
+            ["fr"] = CultureInfo.GetCultureInfo("fr-FR"),
+            ["en"] = CultureInfo.GetCultureInfo("en-US"),
+            ["es"] = CultureInfo.GetCultureInfo("es-ES"),
+            ["de"] = CultureInfo.GetCultureInfo("de-DE")
+        };
+
     private static readonly Dictionary<string, Color> DarkThemePalette = new()
     {
         ["WindowBackgroundBrush"] = Color.FromRgb(18, 24, 34),
@@ -47,6 +56,12 @@ public partial class MainWindow : Window
     private readonly WindowSettingsStore _windowSettingsStore = new();
     private List<HighScoreEntry> _highScores = [];
     private RoundState? _round;
+    private CultureInfo _currentCulture = CultureInfo.GetCultureInfo("fr-FR");
+    private string _languageCode = "fr";
+    private string? _feedbackKey;
+    private object?[] _feedbackArguments = [];
+    private bool _usingDefaultPlayerName = true;
+    private bool _updatingPlayerName;
 
     public MainWindow()
     {
@@ -81,8 +96,8 @@ public partial class MainWindow : Window
             exception is IOException or UnauthorizedAccessException or JsonException)
         {
             MessageBox.Show(
-                $"Les préférences de fenêtre et le prénom n’ont pas pu être restaurés : {exception.Message}",
-                "Paramètres de fenêtre indisponibles",
+                FormatText("settingsLoadError", exception.Message),
+                Text("settingsLoadTitle"),
                 MessageBoxButton.OK,
                 MessageBoxImage.Warning);
         }
@@ -90,6 +105,9 @@ public partial class MainWindow : Window
         TimerEnabledCheckBox.Checked += TimerEnabledCheckBox_Changed;
         TimerEnabledCheckBox.Unchecked += TimerEnabledCheckBox_Changed;
         ThemeComboBox.SelectionChanged += ThemeComboBox_SelectionChanged;
+        LanguageComboBox.SelectionChanged += LanguageComboBox_SelectionChanged;
+        PlayerNameTextBox.TextChanged += PlayerNameTextBox_TextChanged;
+        ApplyLanguage();
         ApplyTheme(ThemeComboBox.SelectedIndex == 1);
         RefreshClockDisplay();
 
@@ -106,8 +124,8 @@ public partial class MainWindow : Window
             exception is IOException or UnauthorizedAccessException or JsonException)
         {
             MessageBox.Show(
-                $"Le classement n’a pas pu être chargé : {exception.Message}",
-                "Classement indisponible",
+                FormatText("scoresLoadError", exception.Message),
+                Text("scoresLoadTitle"),
                 MessageBoxButton.OK,
                 MessageBoxImage.Warning);
         }
@@ -120,9 +138,23 @@ public partial class MainWindow : Window
 
     private void RestoreWindowSettings(WindowSettings settings)
     {
-        PlayerNameTextBox.Text = settings.PlayerName ?? "Joueur";
+        _usingDefaultPlayerName = string.IsNullOrWhiteSpace(settings.PlayerName) ||
+                                  new[] { "Joueur", "Player", "Jugador", "Spieler" }
+                                      .Contains(settings.PlayerName, StringComparer.OrdinalIgnoreCase);
+        if (!_usingDefaultPlayerName)
+        {
+            PlayerNameTextBox.Text = settings.PlayerName!;
+        }
+
         TimerEnabledCheckBox.IsChecked = settings.TimerEnabled ?? true;
         ThemeComboBox.SelectedIndex = settings.Theme == "Dark" ? 1 : 0;
+        LanguageComboBox.SelectedIndex = settings.Language switch
+        {
+            "en" => 1,
+            "es" => 2,
+            "de" => 3,
+            _ => 0
+        };
 
         var virtualLeft = SystemParameters.VirtualScreenLeft;
         var virtualTop = SystemParameters.VirtualScreenTop;
@@ -193,17 +225,18 @@ public partial class MainWindow : Window
             _windowSettingsStore.Save(
                 new WindowSettings(bounds.Left, bounds.Top, bounds.Width, bounds.Height, state)
                 {
-                    PlayerName = PlayerNameTextBox.Text.Trim(),
+                    PlayerName = _usingDefaultPlayerName ? null : PlayerNameTextBox.Text.Trim(),
                     TimerEnabled = TimerEnabledCheckBox.IsChecked == true,
-                    Theme = ThemeComboBox.SelectedIndex == 1 ? "Dark" : "Light"
+                    Theme = ThemeComboBox.SelectedIndex == 1 ? "Dark" : "Light",
+                    Language = _languageCode
                 });
         }
         catch (Exception exception) when (
             exception is IOException or UnauthorizedAccessException or JsonException)
         {
             MessageBox.Show(
-                $"Les préférences de l’application n’ont pas pu être enregistrées : {exception.Message}",
-                "Enregistrement des préférences impossible",
+                FormatText("settingsSaveError", exception.Message),
+                Text("settingsSaveTitle"),
                 MessageBoxButton.OK,
                 MessageBoxImage.Warning);
         }
@@ -229,6 +262,155 @@ public partial class MainWindow : Window
         }
     }
 
+    private void LanguageComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        ApplyLanguage();
+        if (IsLoaded)
+        {
+            _windowSaveTimer.Stop();
+            _windowSaveTimer.Start();
+        }
+    }
+
+    private void PlayerNameTextBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (!_updatingPlayerName)
+        {
+            _usingDefaultPlayerName = false;
+        }
+    }
+
+    private void ApplyLanguage()
+    {
+        _languageCode = (LanguageComboBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "fr";
+        _currentCulture = LanguageCultures[_languageCode];
+        Language = XmlLanguage.GetLanguage(_currentCulture.IetfLanguageTag);
+
+        var version = GetType().Assembly.GetName().Version;
+        Title = version is null
+            ? Text("appName")
+            : $"{Text("appName")} - v{version.Major}.{version.Minor}.{version.Build}";
+        BrandTextBlock.Text = Text("brand");
+        WelcomeTextBlock.Text = Text("welcome");
+        LanguageLabelTextBlock.Text = Text("languageLabel");
+        ThemeLabelTextBlock.Text = Text("themeLabel");
+        ((ComboBoxItem)ThemeComboBox.Items[0]).Content = Text("themeLight");
+        ((ComboBoxItem)ThemeComboBox.Items[1]).Content = Text("themeDark");
+        PlayerNameLabelTextBlock.Text = Text("playerLabel");
+        if (_usingDefaultPlayerName)
+        {
+            _updatingPlayerName = true;
+            PlayerNameTextBox.Text = Text("defaultPlayer");
+            _updatingPlayerName = false;
+        }
+
+        TargetLabelTextBlock.Text = Text("target");
+        TimerEnabledCheckBox.Content = Text("enableTimer");
+        NumbersLabelTextBlock.Text = Text("numbers");
+        UndoButton.Content = Text("undo");
+        HistoryHeadingTextBlock.Text = Text("historyTitle");
+        ValidateButton.Content = Text("validateSolution");
+        RulesTextBlock.Text = Text("rules");
+        ChallengeHeadingTextBlock.Text = Text("challengeEyebrow");
+        ChallengeTitleTextBlock.Text = Text("challengeTitle");
+        HighScoreHeadingTextBlock.Text = Text("highScoreTitle");
+        HighScoreSubtitleTextBlock.Text = Text("highScoreSubtitle");
+        HighScoreEmptyTextBlock.Text = Text("highScoreEmpty");
+        NewRoundButton.Content = _round?.HasFinished == true ? Text("replay") : Text("startRound");
+
+        RefreshClockDisplay();
+        RefreshRoundStatus();
+        RefreshComputerSolutionDisplay();
+        if (_round?.HasFinished == true)
+        {
+            RenderRoundResult();
+        }
+
+        UpdateSelectionText();
+        RenderHistory();
+        FeedbackTextBlock.Text = _feedbackKey is null
+            ? string.Empty
+            : FormatText(_feedbackKey, _feedbackArguments);
+        RenderHighScores();
+    }
+
+    private void RefreshRoundStatus()
+    {
+        RoundStatusTextBlock.Text = _round switch
+        {
+            null => Text("roundIntro"),
+            { ComputerSolution: null } => Text("computerPreparing"),
+            { IsActive: true, TimerEnabled: true } => Text("timedPrompt"),
+            { IsActive: true } => Text("trainingPrompt"),
+            { HasFinished: true, WasTimedOut: true } => Text("timedOut"),
+            { HasFinished: true } => Text("roundFinished"),
+            _ => Text("roundIntro")
+        };
+    }
+
+    private void RefreshComputerSolutionDisplay()
+    {
+        if (_round is null)
+        {
+            ComputerSolutionHeadingTextBlock.Text = Text("bestSolution");
+            ComputerSolutionTextBlock.Text = Text("solutionInitial");
+            return;
+        }
+
+        if (_round.ComputerSolution is null)
+        {
+            ComputerSolutionHeadingTextBlock.Text = Text("bestSolution");
+            ComputerSolutionTextBlock.Text = Text("computerSearching");
+            return;
+        }
+
+        if (!_round.HasFinished)
+        {
+            ComputerSolutionHeadingTextBlock.Text = Text("solutionFound");
+            ComputerSolutionTextBlock.Text = FormatText(
+                "computerFound",
+                _round.ComputerSolveSeconds.ToString("0.00", _currentCulture));
+            return;
+        }
+
+        var computerDistance = _round.ComputerSolution.DistanceTo(_round.Target);
+        ComputerSolutionHeadingTextBlock.Text = Text(
+            computerDistance == 0 ? "exactHeading" : "closestHeading");
+        ComputerSolutionTextBlock.Text = computerDistance == 0
+            ? FormatText(
+                "exactSolution",
+                Format(_round.ComputerSolution.Value),
+                _round.ComputerSolution.Expression)
+            : FormatText(
+                "closestSolution",
+                Format(_round.Target),
+                Format(_round.ComputerSolution.Value),
+                Format(computerDistance),
+                _round.ComputerSolution.Expression);
+    }
+
+    private void RenderRoundResult()
+    {
+        if (_round is null || !_round.HasFinished)
+        {
+            ResultTextBlock.Text = string.Empty;
+            return;
+        }
+
+        var outcome = GetRoundOutcome(_round);
+        var resultKey = outcome.Points switch
+        {
+            10 => "playerWon",
+            5 => "tie",
+            _ => "computerWon"
+        };
+        ResultTextBlock.Text = FormatText(
+            "playerResult",
+            Text(resultKey),
+            Format(outcome.PlayerAnswer.Value),
+            Format(outcome.PlayerDistance));
+    }
+
     private void ApplyTheme(bool useDarkTheme)
     {
         foreach (var (key, darkColor) in DarkThemePalette)
@@ -242,16 +424,22 @@ public partial class MainWindow : Window
         RenderHighScores();
     }
 
+    private string Text(string key) => UiText.Get(_languageCode, key);
+
+    private string FormatText(string key, params object?[] arguments) =>
+        string.Format(_currentCulture, Text(key), arguments);
+
     private void RefreshClockDisplay()
     {
         var timerEnabled = _round is { IsActive: true } activeRound
             ? activeRound.TimerEnabled
             : TimerEnabledCheckBox.IsChecked == true;
-        TimerHeadingTextBlock.Text = timerEnabled ? "TEMPS RESTANT" : "MODE ENTRAÎNEMENT";
+        TimerHeadingTextBlock.Text = Text(timerEnabled ? "timerRemaining" : "trainingMode");
         TimerTextBlock.Text = !timerEnabled
             ? "∞"
             : _round is { } round
-                ? TimeSpan.FromSeconds(Math.Max(0, round.SecondsRemaining)).ToString(@"mm\:ss")
+                ? TimeSpan.FromSeconds(Math.Max(0, round.SecondsRemaining))
+                    .ToString(@"mm\:ss", _currentCulture)
                 : "01:00";
     }
 
@@ -260,28 +448,28 @@ public partial class MainWindow : Window
         var playerName = PlayerNameTextBox.Text.Trim();
         if (string.IsNullOrWhiteSpace(playerName))
         {
-            FeedbackTextBlock.Text = "Saisissez votre prénom avant de commencer.";
+            ShowFeedback("nameRequired");
             PlayerNameTextBox.Focus();
             return;
         }
 
         _timer.Stop();
         NewRoundButton.IsEnabled = false;
-        FeedbackTextBlock.Text = string.Empty;
+        ClearFeedback();
         ResultTextBlock.Text = string.Empty;
-        ComputerSolutionHeadingTextBlock.Text = "MEILLEURE SOLUTION";
-        ComputerSolutionTextBlock.Text = "L’ordinateur cherche la meilleure solution…";
+        NewRoundButton.Content = Text("startRound");
 
         var (target, tiles) = GameEngine.CreateRound();
         var round = new RoundState(target, tiles);
         round.TimerEnabled = TimerEnabledCheckBox.IsChecked == true;
         _round = round;
         TimerEnabledCheckBox.IsEnabled = false;
-        TargetTextBlock.Text = target.ToString(FrenchCulture);
+        TargetTextBlock.Text = target.ToString(_currentCulture);
         RefreshClockDisplay();
-        RoundStatusTextBlock.Text = "L’ordinateur prépare sa solution…";
-        SelectionTextBlock.Text = "Sélectionnez deux nombres.";
-        HistoryTextBlock.Text = "Les opérations apparaîtront ici.";
+        RefreshRoundStatus();
+        RefreshComputerSolutionDisplay();
+        UpdateSelectionText();
+        RenderHistory();
         RenderNumbers();
         SetInputEnabled(false);
         UndoButton.IsEnabled = false;
@@ -291,16 +479,11 @@ public partial class MainWindow : Window
         round.ComputerSolution = await Task.Run(
             () => GameEngine.FindBestSolution(round.Target, round.Tiles));
         solutionStopwatch.Stop();
-        ComputerSolutionHeadingTextBlock.Text = "SOLUTION TROUVÉE";
-        ComputerSolutionTextBlock.Text =
-            $"L’ordinateur a trouvé une solution en " +
-            $"{solutionStopwatch.Elapsed.TotalSeconds.ToString("0.00", FrenchCulture)} seconde(s). " +
-            "Validez votre solution pour afficher son résultat.";
+        round.ComputerSolveSeconds = solutionStopwatch.Elapsed.TotalSeconds;
 
         round.IsActive = true;
-        RoundStatusTextBlock.Text = round.TimerEnabled
-            ? "Vous avez 60 secondes. À vous de trouver le bon compte !"
-            : "Mode entraînement : prenez le temps de trouver le bon compte !";
+        RefreshRoundStatus();
+        RefreshComputerSolutionDisplay();
         SetInputEnabled(true);
         if (round.TimerEnabled)
         {
@@ -326,7 +509,7 @@ public partial class MainWindow : Window
             round.SelectedTileIds.Add(tileId);
         }
 
-        FeedbackTextBlock.Text = string.Empty;
+        ClearFeedback();
         RenderNumbers();
         UpdateSelectionText();
     }
@@ -340,7 +523,7 @@ public partial class MainWindow : Window
 
         if (round.SelectedTileIds.Count != 2)
         {
-            FeedbackTextBlock.Text = "Sélectionnez d’abord deux nombres.";
+            ShowFeedback("selectTwo");
             return;
         }
 
@@ -364,12 +547,12 @@ public partial class MainWindow : Window
         var rightTile = round.Tiles[rightIndex];
         if (!GameEngine.TryCalculate(leftTile.Value, rightTile.Value, operation, out var result))
         {
-            FeedbackTextBlock.Text = operation switch
+            ShowFeedback(operation switch
             {
-                "-" => "La soustraction doit donner un résultat positif.",
-                "/" => "La division doit tomber juste.",
-                _ => "Ce calcul donne un nombre trop grand."
-            };
+                "-" => "positiveSubtraction",
+                "/" => "exactDivision",
+                _ => "numberTooLarge"
+            });
             return;
         }
 
@@ -380,15 +563,14 @@ public partial class MainWindow : Window
             rightTile,
             resultTile.Id,
             leftIndex,
-            rightIndex,
-            $"{Format(leftTile.Value)} {GetOperationSymbol(operation)} {Format(rightTile.Value)} = {Format(result)}"));
+            rightIndex));
 
         round.Tiles.RemoveAt(Math.Max(leftIndex, rightIndex));
         round.Tiles.RemoveAt(insertionIndex);
         round.Tiles.Insert(insertionIndex, resultTile);
         round.SelectedTileIds.Clear();
-        round.History.Add(round.UndoSteps.Peek().Description);
-        FeedbackTextBlock.Text = string.Empty;
+        round.History.Add(new OperationHistory(leftTile.Value, operation, rightTile.Value, result));
+        ClearFeedback();
         RenderNumbers();
         RenderHistory();
         UpdateSelectionText();
@@ -417,7 +599,7 @@ public partial class MainWindow : Window
         round.Tiles.Insert(secondIndex, secondTile);
         round.History.RemoveAt(round.History.Count - 1);
         round.SelectedTileIds.Clear();
-        FeedbackTextBlock.Text = string.Empty;
+        ClearFeedback();
         RenderNumbers();
         RenderHistory();
         UpdateSelectionText();
@@ -461,7 +643,9 @@ public partial class MainWindow : Window
         ValidateButton.IsEnabled = false;
         TimerEnabledCheckBox.IsEnabled = true;
         NewRoundButton.IsEnabled = true;
-        NewRoundButton.Content = "Rejouer";
+        NewRoundButton.Content = Text("replay");
+        round.HasFinished = true;
+        round.WasTimedOut = timedOut;
         if (timedOut)
         {
             round.SecondsRemaining = 0;
@@ -469,49 +653,28 @@ public partial class MainWindow : Window
 
         RefreshClockDisplay();
 
-        var playerAnswer = round.Tiles
-            .OrderBy(tile => Math.Abs(tile.Value - round.Target))
-            .First();
-        var playerDistance = Math.Abs(playerAnswer.Value - round.Target);
-        var computerDistance = round.ComputerSolution.DistanceTo(round.Target);
-        var points = playerDistance < computerDistance ? 10 :
-            playerDistance == computerDistance ? 5 : 0;
-        var resultMessage = points switch
-        {
-            10 => "Bravo, vous battez l’ordinateur : +10 points !",
-            5 => "Égalité avec l’ordinateur : +5 points.",
-            _ => "L’ordinateur remporte cette manche. Retentez votre chance !"
-        };
+        RefreshRoundStatus();
+        RefreshComputerSolutionDisplay();
+        ClearFeedback();
+        var outcome = GetRoundOutcome(round);
+        RenderRoundResult();
 
-        RoundStatusTextBlock.Text = timedOut
-            ? "Temps écoulé ! Voici les résultats de la manche."
-            : "Manche terminée. Voici les résultats.";
-        ResultTextBlock.Text =
-            $"{resultMessage}\nVotre résultat : {Format(playerAnswer.Value)} " +
-            $"(écart de {Format(playerDistance)}).";
-        ComputerSolutionHeadingTextBlock.Text = computerDistance == 0
-            ? "COMPTE EXACT"
-            : "NOMBRE LE PLUS PROCHE";
-        ComputerSolutionTextBlock.Text = computerDistance == 0
-            ? $"{Format(round.ComputerSolution.Value)} : {round.ComputerSolution.Expression}"
-            : $"Cible impossible à atteindre. Le nombre le plus proche est " +
-              $"{Format(round.ComputerSolution.Value)} (écart de {Format(computerDistance)}).\n" +
-              round.ComputerSolution.Expression;
-        FeedbackTextBlock.Text = string.Empty;
-
-        if (points > 0)
+        if (outcome.Points > 0)
         {
             try
             {
-                _highScores = _highScoreStore.AddScore(_highScores, PlayerNameTextBox.Text.Trim(), points);
+                _highScores = _highScoreStore.AddScore(
+                    _highScores,
+                    PlayerNameTextBox.Text.Trim(),
+                    outcome.Points);
                 RenderHighScores();
             }
             catch (Exception exception) when (
                 exception is IOException or UnauthorizedAccessException or JsonException)
             {
                 MessageBox.Show(
-                    $"Votre score n’a pas pu être enregistré : {exception.Message}",
-                    "Enregistrement impossible",
+                    FormatText("scoreSaveError", exception.Message),
+                    Text("scoreSaveTitle"),
                     MessageBoxButton.OK,
                     MessageBoxImage.Warning);
             }
@@ -533,7 +696,7 @@ public partial class MainWindow : Window
             var content = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             var tileLabel = new TextBlock
             {
-                Text = $"NOMBRE {index + 1}",
+                Text = FormatText("tileNumber", index + 1),
                 FontSize = 10,
                 FontWeight = FontWeights.Bold,
                 HorizontalAlignment = HorizontalAlignment.Center
@@ -572,8 +735,12 @@ public partial class MainWindow : Window
     private void RenderHistory()
     {
         HistoryTextBlock.Text = _round is { History.Count: > 0 } round
-            ? string.Join(Environment.NewLine, round.History)
-            : "Les opérations apparaîtront ici.";
+            ? string.Join(
+                Environment.NewLine,
+                round.History.Select(operation =>
+                    $"{Format(operation.LeftValue)} {GetOperationSymbol(operation.Operation)} " +
+                    $"{Format(operation.RightValue)} = {Format(operation.Result)}"))
+            : Text("historyEmpty");
     }
 
     private void RenderHighScores()
@@ -592,7 +759,7 @@ public partial class MainWindow : Window
 
             var rank = new TextBlock
             {
-                Text = (index + 1).ToString("00", FrenchCulture),
+                Text = (index + 1).ToString("00", _currentCulture),
                 FontWeight = FontWeights.Bold,
                 FontSize = 14,
                 VerticalAlignment = VerticalAlignment.Center
@@ -615,7 +782,7 @@ public partial class MainWindow : Window
 
             var playedDate = new TextBlock
             {
-                Text = entry.PlayedAt.ToString("dd/MM/yyyy", FrenchCulture),
+                Text = entry.PlayedAt.ToString("d", _currentCulture),
                 FontSize = 10,
                 Margin = new Thickness(0, 2, 0, 0)
             };
@@ -626,7 +793,7 @@ public partial class MainWindow : Window
 
             var score = new TextBlock
             {
-                Text = $"{entry.Score} pts",
+                Text = FormatText("points", entry.Score),
                 FontWeight = FontWeights.Bold,
                 FontSize = 14,
                 VerticalAlignment = VerticalAlignment.Center
@@ -656,15 +823,50 @@ public partial class MainWindow : Window
     {
         if (_round is not { } round || round.SelectedTileIds.Count == 0)
         {
-            SelectionTextBlock.Text = "Sélectionnez deux nombres.";
+            SelectionTextBlock.Text = Text("selectNumbers");
             return;
         }
 
         var selectedValues = round.SelectedTileIds
             .Select(id => round.Tiles.FirstOrDefault(tile => tile.Id == id)?.Value)
             .Where(value => value.HasValue)
-            .Select(value => Format(value!.Value));
-        SelectionTextBlock.Text = $"{string.Join(" et ", selectedValues)} sélectionné(s)";
+            .Select(value => Format(value!.Value))
+            .ToArray();
+        SelectionTextBlock.Text = selectedValues.Length switch
+        {
+            0 => Text("selectNumbers"),
+            1 => FormatText("selectionOne", selectedValues[0]),
+            _ => FormatText("selectionTwo", selectedValues[0], selectedValues[1])
+        };
+    }
+
+    private void ShowFeedback(string key, params object?[] arguments)
+    {
+        _feedbackKey = key;
+        _feedbackArguments = arguments;
+        FeedbackTextBlock.Text = FormatText(key, arguments);
+    }
+
+    private void ClearFeedback()
+    {
+        _feedbackKey = null;
+        _feedbackArguments = [];
+        FeedbackTextBlock.Text = string.Empty;
+    }
+
+    private static (int Points, NumberTile PlayerAnswer, long PlayerDistance, long ComputerDistance)
+        GetRoundOutcome(RoundState round)
+    {
+        var computerSolution = round.ComputerSolution
+                               ?? throw new InvalidOperationException("L’ordinateur n’a pas calculé de solution.");
+        var playerAnswer = round.Tiles
+            .OrderBy(tile => Math.Abs(tile.Value - round.Target))
+            .First();
+        var playerDistance = Math.Abs(playerAnswer.Value - round.Target);
+        var computerDistance = computerSolution.DistanceTo(round.Target);
+        var points = playerDistance < computerDistance ? 10 :
+            playerDistance == computerDistance ? 5 : 0;
+        return (points, playerAnswer, playerDistance, computerDistance);
     }
 
     private static string GetOperationSymbol(string operation) => operation switch
@@ -675,7 +877,7 @@ public partial class MainWindow : Window
         _ => "+"
     };
 
-    private static string Format(long value) => value.ToString("N0", FrenchCulture);
+    private string Format(long value) => value.ToString("N0", _currentCulture);
 
     private sealed class RoundState(int target, List<NumberTile> tiles)
     {
@@ -683,19 +885,23 @@ public partial class MainWindow : Window
         public List<NumberTile> Tiles { get; } = tiles;
         public List<int> SelectedTileIds { get; } = [];
         public Stack<UndoStep> UndoSteps { get; } = new();
-        public List<string> History { get; } = [];
+        public List<OperationHistory> History { get; } = [];
         public int NextTileId { get; set; } = tiles.Max(tile => tile.Id) + 1;
         public int SecondsRemaining { get; set; } = 60;
         public bool IsActive { get; set; }
+        public bool HasFinished { get; set; }
+        public bool WasTimedOut { get; set; }
         public bool TimerEnabled { get; set; } = true;
+        public double ComputerSolveSeconds { get; set; }
         public ComputerSolution? ComputerSolution { get; set; }
     }
+
+    private sealed record OperationHistory(long LeftValue, string Operation, long RightValue, long Result);
 
     private sealed record UndoStep(
         NumberTile LeftTile,
         NumberTile RightTile,
         int ResultTileId,
         int LeftIndex,
-        int RightIndex,
-        string Description);
+        int RightIndex);
 }

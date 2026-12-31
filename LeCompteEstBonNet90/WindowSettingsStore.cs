@@ -9,6 +9,7 @@ internal sealed record WindowSettings(double Left, double Top, double Width, dou
     public string? PlayerName { get; init; }
     public bool? TimerEnabled { get; init; }
     public string? Theme { get; init; }
+    public string? Language { get; init; }
 }
 
 internal sealed class WindowSettingsStore

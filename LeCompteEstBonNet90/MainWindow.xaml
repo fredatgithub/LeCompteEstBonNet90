@@ -202,20 +202,29 @@
 
         <Grid Grid.Row="0" Margin="0,0,0,22">
             <StackPanel>
-                <TextBlock Text="LE COMPTE EST BON" Foreground="{DynamicResource AccentBrush}"
+                <TextBlock x:Name="BrandTextBlock" Text="LE COMPTE EST BON" Foreground="{DynamicResource AccentBrush}"
                            FontSize="12" FontWeight="Bold"/>
-                <TextBlock Text="À vous de jouer !" Foreground="{DynamicResource HeadingTextBrush}"
+                <TextBlock x:Name="WelcomeTextBlock" Text="À vous de jouer !" Foreground="{DynamicResource HeadingTextBrush}"
                            FontSize="30" FontWeight="Bold" Margin="0,4,0,0"/>
             </StackPanel>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                <TextBlock Text="Thème" Foreground="{DynamicResource BodyTextBrush}" FontSize="13"
+                <TextBlock x:Name="LanguageLabelTextBlock" Text="Langue" Foreground="{DynamicResource BodyTextBrush}" FontSize="13"
+                           VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <ComboBox x:Name="LanguageComboBox" Width="120" Height="38" SelectedIndex="0"
+                          Style="{StaticResource ThemeComboBox}" Margin="0,0,14,0">
+                    <ComboBoxItem Content="Français" Tag="fr"/>
+                    <ComboBoxItem Content="English" Tag="en"/>
+                    <ComboBoxItem Content="Español" Tag="es"/>
+                    <ComboBoxItem Content="Deutsch" Tag="de"/>
+                </ComboBox>
+                <TextBlock x:Name="ThemeLabelTextBlock" Text="Thème" Foreground="{DynamicResource BodyTextBrush}" FontSize="13"
                            VerticalAlignment="Center" Margin="0,0,8,0"/>
                 <ComboBox x:Name="ThemeComboBox" Width="110" Height="38" SelectedIndex="0"
                           Style="{StaticResource ThemeComboBox}" Margin="0,0,18,0">
                     <ComboBoxItem Content="Clair"/>
                     <ComboBoxItem Content="Sombre"/>
                 </ComboBox>
-                <TextBlock Text="Votre prénom" Foreground="{DynamicResource BodyTextBrush}" FontSize="13"
+                <TextBlock x:Name="PlayerNameLabelTextBlock" Text="Votre prénom" Foreground="{DynamicResource BodyTextBrush}" FontSize="13"
                            VerticalAlignment="Center" Margin="0,0,10,0"/>
                 <TextBox x:Name="PlayerNameTextBox" Text="Joueur" MaxLength="24"
                          Width="150" Height="38" Padding="10,7" FontSize="14"
@@ -238,7 +247,7 @@
                         <StackPanel>
                             <Grid>
                                 <StackPanel>
-                                    <TextBlock Text="OBJECTIF À ATTEINDRE" Foreground="{DynamicResource MutedTextBrush}"
+                                    <TextBlock x:Name="TargetLabelTextBlock" Text="OBJECTIF À ATTEINDRE" Foreground="{DynamicResource MutedTextBrush}"
                                                FontSize="12" FontWeight="Bold"/>
                                     <TextBlock x:Name="TargetTextBlock" Text="—" Foreground="{DynamicResource HeadingTextBrush}"
                                                FontSize="54" FontWeight="Bold" Margin="0,4,0,0"/>
@@ -262,7 +271,7 @@
                                        Foreground="{DynamicResource BodyTextBrush}" FontSize="14" Margin="0,12,0,18"
                                        TextWrapping="Wrap"/>
 
-                            <TextBlock Text="VOS 6 NOMBRES" Foreground="{DynamicResource MutedTextBrush}"
+                            <TextBlock x:Name="NumbersLabelTextBlock" Text="VOS 6 NOMBRES" Foreground="{DynamicResource MutedTextBrush}"
                                        FontSize="12" FontWeight="Bold"/>
                             <WrapPanel x:Name="NumberTilesPanel" Margin="0,8,0,10"
                                        HorizontalAlignment="Center"/>
@@ -286,7 +295,7 @@
 
                             <Border Background="{DynamicResource HistoryBackgroundBrush}" CornerRadius="10" Padding="12" Margin="0,16,0,0">
                                 <StackPanel>
-                                    <TextBlock Text="VOS CALCULS" Foreground="{DynamicResource MutedTextBrush}" FontSize="10"
+                                    <TextBlock x:Name="HistoryHeadingTextBlock" Text="VOS CALCULS" Foreground="{DynamicResource MutedTextBrush}" FontSize="10"
                                                FontWeight="Bold" Margin="0,0,0,6"/>
                                     <TextBlock x:Name="HistoryTextBlock" Text="Les opérations apparaîtront ici."
                                                Foreground="{DynamicResource HistoryTextBrush}" FontSize="13" TextWrapping="Wrap"/>
@@ -304,7 +313,7 @@
                     </Border>
 
                     <Border Background="{DynamicResource AccentSoftBrush}" CornerRadius="14" Padding="16" Margin="0,16,0,0">
-                        <TextBlock Text="Règles : sélectionnez deux nombres puis choisissez +, −, × ou ÷. Chaque nombre ne peut être utilisé qu’une fois ; les soustractions doivent rester positives et les divisions tomber juste. Activez le chrono pour une manche de 60 secondes, ou désactivez-le pour vous entraîner. Battez l’ordinateur pour gagner 10 points, faites jeu égal pour en gagner 5."
+                        <TextBlock x:Name="RulesTextBlock" Text="Règles : sélectionnez deux nombres puis choisissez +, −, × ou ÷. Chaque nombre ne peut être utilisé qu’une fois ; les soustractions doivent rester positives et les divisions tomber juste. Activez le chrono pour une manche de 60 secondes, ou désactivez-le pour vous entraîner. Battez l’ordinateur pour gagner 10 points, faites jeu égal pour en gagner 5."
                                    Foreground="{DynamicResource AccentTextBrush}" FontSize="12" TextWrapping="Wrap" LineHeight="19"/>
                     </Border>
                 </StackPanel>
@@ -314,9 +323,9 @@
                 <StackPanel>
                     <Border Background="{DynamicResource DarkPanelBrush}" CornerRadius="18" Padding="22">
                         <StackPanel>
-                            <TextBlock Text="LE DÉFI DU JOUR" Foreground="{DynamicResource DarkPanelMutedTextBrush}"
+                            <TextBlock x:Name="ChallengeHeadingTextBlock" Text="LE DÉFI DU JOUR" Foreground="{DynamicResource DarkPanelMutedTextBrush}"
                                        FontSize="11" FontWeight="Bold"/>
-                            <TextBlock Text="Vous contre&#x0a;l’ordinateur" Foreground="White"
+                            <TextBlock x:Name="ChallengeTitleTextBlock" Text="Vous contre&#x0a;l’ordinateur" Foreground="White"
                                        FontSize="24" FontWeight="Bold" Margin="0,8,0,18"/>
                             <Border Background="{DynamicResource InsetPanelBrush}" CornerRadius="12" Padding="14">
                                 <StackPanel>
@@ -339,9 +348,9 @@
                         <StackPanel>
                             <Grid Margin="0,0,0,14">
                                 <StackPanel>
-                                    <TextBlock Text="CLASSEMENT" Foreground="{DynamicResource HeadingTextBrush}"
+                                    <TextBlock x:Name="HighScoreHeadingTextBlock" Text="CLASSEMENT" Foreground="{DynamicResource HeadingTextBrush}"
                                                FontSize="19" FontWeight="Bold"/>
-                                    <TextBlock Text="Les meilleurs joueurs" Foreground="{DynamicResource MutedTextBrush}"
+                                    <TextBlock x:Name="HighScoreSubtitleTextBlock" Text="Les meilleurs joueurs" Foreground="{DynamicResource MutedTextBrush}"
                                                FontSize="12" Margin="0,3,0,0"/>
                                 </StackPanel>
                                 <TextBlock Text="🏆" FontSize="22" HorizontalAlignment="Right"

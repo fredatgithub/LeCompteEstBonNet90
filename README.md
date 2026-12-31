@@ -2,7 +2,8 @@
 
 Petit jeu WPF inspiré de l’épreuve « Le compte est bon » : trouvez une combinaison
 arithmétique pour atteindre la cible avant la fin du chronomètre, puis comparez
-votre résultat avec celui de l’ordinateur.
+votre résultat avec celui de l’ordinateur. L’interface est disponible en français,
+anglais, espagnol et allemand.
 
 ## Jouer
 
@@ -21,5 +22,5 @@ Battre l’ordinateur rapporte 10 points, une égalité 5 points et une défaite
 point. Le classement cumule les points par prénom et conserve les résultats dans
 `highscores.json`, dans le dossier de l’application. La taille,
 la position, l’état maximisé de la fenêtre, le prénom, le choix du chronomètre et
-le thème clair ou sombre sont mémorisés dans `window-settings.json`, dans le
-dossier de l’application.
+les choix de langue et de thème clair ou sombre sont mémorisés dans
+`window-settings.json`, dans le dossier de l’application.
