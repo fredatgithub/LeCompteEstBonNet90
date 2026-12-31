@@ -2,7 +2,7 @@
 
 Voici un exemple :
 
-[Exemple](https://github.com/fredatgithub/LeCompteEstBonNet90/blob/master/Screenshot-sample_%202026-12-31_01h49m59s.png)
+![Capture d'écran](https://raw.githubusercontent.com/fredatgithub/LeCompteEstBonNet90/master/Screenshot-sample_%202026-12-31_01h49m59s.png)
 
 ## Français
 
