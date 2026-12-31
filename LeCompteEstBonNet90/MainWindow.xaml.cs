@@ -202,6 +202,7 @@ public partial class MainWindow : Window
         NewRoundButton.IsEnabled = false;
         FeedbackTextBlock.Text = string.Empty;
         ResultTextBlock.Text = string.Empty;
+        ComputerSolutionHeadingTextBlock.Text = "MEILLEURE SOLUTION";
         ComputerSolutionTextBlock.Text = "L’ordinateur cherche la meilleure solution…";
 
         var (target, tiles) = GameEngine.CreateRound();
@@ -414,9 +415,14 @@ public partial class MainWindow : Window
         ResultTextBlock.Text =
             $"{resultMessage}\nVotre résultat : {Format(playerAnswer.Value)} " +
             $"(écart de {Format(playerDistance)}).";
-        ComputerSolutionTextBlock.Text =
-            $"{Format(round.ComputerSolution.Value)} : {round.ComputerSolution.Expression} " +
-            $"(écart de {Format(computerDistance)})";
+        ComputerSolutionHeadingTextBlock.Text = computerDistance == 0
+            ? "COMPTE EXACT"
+            : "NOMBRE LE PLUS PROCHE";
+        ComputerSolutionTextBlock.Text = computerDistance == 0
+            ? $"{Format(round.ComputerSolution.Value)} : {round.ComputerSolution.Expression}"
+            : $"Cible impossible à atteindre. Le nombre le plus proche est " +
+              $"{Format(round.ComputerSolution.Value)} (écart de {Format(computerDistance)}).\n" +
+              round.ComputerSolution.Expression;
         FeedbackTextBlock.Text = string.Empty;
 
         if (points > 0)
